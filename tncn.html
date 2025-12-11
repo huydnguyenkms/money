@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8" />
+    <title>Máy tính thuế TNCN theo tháng</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 700px;
+            margin: 40px auto;
+            line-height: 1.5;
+        }
+        label, input, button {
+            font-size: 16px;
+        }
+        input {
+            padding: 6px 8px;
+            width: 100%;
+            box-sizing: border-box;
+            margin: 4px 0 12px;
+        }
+        button {
+            padding: 8px 16px;
+            cursor: pointer;
+        }
+        .result {
+            margin-top: 16px;
+            padding: 12px;
+            border-radius: 4px;
+            background: #f3f3f3;
+        }
+        .note {
+            font-size: 14px;
+            color: #555;
+        }
+    </style>
+</head>
+<body>
+    <h1>Tính thuế TNCN theo tháng</h1>
+
+    <p class="note">
+        Giảm trừ gia cảnh:<br>
+        - Người nộp thuế: <b>15.500.000 đ/tháng</b><br>
+        - Mỗi người phụ thuộc: <b>6.200.000 đ/tháng</b>
+    </p>
+
+    <label for="income">Thu nhập gộp (trước thuế) / tháng (VND) - Salary for Social insurance
+calculation</label>
+    <input id="income" type="number" min="0" step="1000000" placeholder="Ví dụ: 100000000" />
+
+    <label for="dependents">Số người phụ thuộc - Dependent Relief</label>
+    <input id="dependents" type="number" min="0" step="1" value="0" />
+
+    <button onclick="calculateTax()">Tính thuế - Tax Money</button>
+
+    <div id="output" class="result" style="display:none;"></div>
+
+    <script>
+        const PERSONAL_DEDUCTION = 15_500_000;    // Giảm trừ bản thân
+        const DEPENDENT_DEDUCTION = 6_200_000;    // Giảm trừ mỗi người phụ thuộc
+
+        // format số theo kiểu Việt Nam (dấu . ngăn cách hàng nghìn)
+        function formatVND(value) {
+            return new Intl.NumberFormat('vi-VN').format(Math.round(value));
+        }
+
+        function calculateTax() {
+            const incomeInput = document.getElementById('income').value.trim();
+            const depInput = document.getElementById('dependents').value.trim();
+            const output = document.getElementById('output');
+
+            if (!incomeInput) {
+                output.style.display = 'block';
+                output.innerHTML = "Vui lòng nhập thu nhập gộp.";
+                return;
+            }
+
+            const income = Number(incomeInput);
+            const dependents = depInput === "" ? 0 : Number(depInput);
+
+            if (isNaN(income) || income < 0 || isNaN(dependents) || dependents < 0) {
+                output.style.display = 'block';
+                output.innerHTML = "Giá trị nhập không hợp lệ.";
+                return;
+            }
+
+            // Tính tổng giảm trừ gia cảnh
+            const totalDeduction = PERSONAL_DEDUCTION + dependents * DEPENDENT_DEDUCTION;
+
+            // Thu nhập tính thuế = Thu nhập gộp - giảm trừ (không âm)
+            let taxableIncome = income - totalDeduction;
+            if (taxableIncome < 0) taxableIncome = 0;
+
+            // Nếu không còn thu nhập tính thuế thì thuế = 0
+            let tax = 0;
+            if (taxableIncome > 0) {
+                let remaining = taxableIncome;
+                let segment;
+
+                // Bậc 1: đến 10 triệu - 5%
+                segment = Math.min(remaining, 10_000_000);
+                tax += segment * 0.05;
+                remaining -= segment;
+
+                if (remaining > 0) {
+                    // Bậc 2: trên 10 đến 30 triệu (20 triệu) - 10%
+                    segment = Math.min(remaining, 20_000_000);
+                    tax += segment * 0.10;
+                    remaining -= segment;
+                }
+
+                if (remaining > 0) {
+                    // Bậc 3: trên 30 đến 60 triệu (30 triệu) - 20%
+                    segment = Math.min(remaining, 30_000_000);
+                    tax += segment * 0.20;
+                    remaining -= segment;
+                }
+
+                if (remaining > 0) {
+                    // Bậc 4: trên 60 đến 100 triệu (40 triệu) - 30%
+                    segment = Math.min(remaining, 40_000_000);
+                    tax += segment * 0.30;
+                    remaining -= segment;
+                }
+
+                if (remaining > 0) {
+                    // Bậc 5: trên 100 triệu - 35%
+                    tax += remaining * 0.35;
+                }
+            }
+
+            const netIncome = income - tax;
+
+            output.style.display = 'block';
+            output.innerHTML =
+                "<b>Kết quả:</b><br>" +
+                "Thu nhập gộp: <b>" + formatVND(income) + " VND</b><br>" +
+                "Tổng giảm trừ gia cảnh: <b>" + formatVND(totalDeduction) + " VND</b><br>" +
+                "Thu nhập tính thuế: <b>" + formatVND(taxableIncome) + " VND</b><br>" +
+                "Thuế TNCN phải nộp: <b>" + formatVND(tax) + " VND</b><br>" +
+                "Thu nhập thực nhận (sau thuế): <b>" + formatVND(netIncome) + " VND</b>";
+        }
+    </script>
+</body>
+</html>
